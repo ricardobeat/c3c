@@ -2111,6 +2111,8 @@ typedef struct
 	int codegen_threads;
 	int split_modules;
 	int split_parts;
+	int cache_hits;
+	int cache_misses;
 	const char *linker;
 	int source_files;
 	int64_t source_lines;
@@ -4448,6 +4450,11 @@ bool dynamic_lib_linker(const char *output_file, const char **files, int file_co
 bool linker(const char *output_file, const char **files, int file_count);
 void platform_linker(const char *output_file, const char **files, int file_count);
 const char *cc_compiler(const char *cc, const char *file, const char *out_name, const char *flags, const char **include_dirs, const char *output_subdir);
+bool cc_cache_setup(const char *cc, const char **version);
+int64_t cc_cache_now_ms(void);
+bool cc_cache_fetch(const char *cmd, const char *version, const char *out_name, char key[65]);
+void cc_cache_dep_temp(const char *key, char *out, size_t size);
+void cc_cache_store(const char *key, const char *out_name, const char *dep_temp, int64_t started);
 const char *arch_to_linker_arch(ArchType arch);
 extern char swizzle[256];
 #define SWIZZLE_INDEX(c) ((swizzle[(int)(c)] - 1) & 0xF)

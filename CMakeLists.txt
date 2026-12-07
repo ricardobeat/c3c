@@ -502,6 +502,7 @@ add_executable(c3c
         src/compiler/docgen.c
         src/compiler/lexer.c
         src/compiler/linker.c
+        src/compiler/c_compile_cache.c
         src/compiler/abi/c_abi_aarch64.c
         src/compiler/abi/c_abi.c
         src/compiler/abi/c_abi_riscv.c

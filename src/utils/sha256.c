@@ -73,18 +73,30 @@ static void sha256_update(Sha256 *ctx, const uint8_t *data, size_t len)
 	}
 }
 
-// Pad the message and return the digest as 64 lowercase hex characters.
-static const char *sha256_final_hex(Sha256 *ctx)
+// Pads the message and writes the digest to `out` as 64 lowercase hex characters.
+static void sha256_final_into(Sha256 *ctx, char out[65])
 {
 	uint64_t bits = ctx->total_len * 8;
 	uint8_t pad[72] = { 0x80 };
 	size_t pad_len = (ctx->block_len < 56 ? 56 : 120) - ctx->block_len;
 	for (int i = 0; i < 8; i++) pad[pad_len + i] = (uint8_t)(bits >> (56 - 8 * i));
 	sha256_update(ctx, pad, pad_len + 8);
+	for (int i = 0; i < 8; i++) snprintf(out + i * 8, 9, "%08x", ctx->state[i]);
+}
 
+static const char *sha256_final_hex(Sha256 *ctx)
+{
 	char *hex = malloc_arena(65);
-	for (int i = 0; i < 8; i++) snprintf(hex + i * 8, 9, "%08x", ctx->state[i]);
+	sha256_final_into(ctx, hex);
 	return hex;
+}
+
+void sha256_parts_hex(const void *const *parts, const size_t *lens, int count, char out[65])
+{
+	Sha256 ctx;
+	sha256_init(&ctx);
+	for (int i = 0; i < count; i++) sha256_update(&ctx, parts[i], lens[i]);
+	sha256_final_into(&ctx, out);
 }
 
 const char *sha256_hex(const void *data, size_t len)

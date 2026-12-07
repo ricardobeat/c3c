@@ -18,6 +18,8 @@ bool download_available(void);
 // SHA-256 as 64 lowercase hex characters. The file version returns NULL if the file can't be read.
 const char *sha256_hex(const void *data, size_t len);
 const char *sha256_file_hex(const char *path);
+// Writes the SHA-256 of the concatenated `parts` to `out`. Doesn't allocate, so it is thread-safe.
+void sha256_parts_hex(const void *const *parts, const size_t *lens, int count, char out[65]);
 bool hex_equals(const char *a, const char *b);
 
 #define ELEMENTLEN(x) (sizeof(x) / sizeof(x[0]))

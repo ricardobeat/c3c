@@ -1487,7 +1487,30 @@ const char *cc_compiler(const char *cc, const char *file, const char *out_name, 
 	const char *output = assemble_linker_command(parts, PLATFORM_WINDOWS);
 
 	char *cmd = strdup(output);
+	// cl.exe has no -MD flag, so skip caching for it.
+	const char *cc_version = NULL;
+	bool cached = !is_cl_exe && cc_cache_setup(cc, &cc_version);
 	lock_release();
+
+	// Reuse a fresh cached object, or add -MD to record dependencies for cc_cache_store.
+	char key[65];
+	char dep_temp[PATH_MAX];
+	int64_t started = 0;
+	if (cached)
+	{
+		if (cc_cache_fetch(cmd, cc_version, out_name, key))
+		{
+			free(cmd);
+			return out_name;
+		}
+		cc_cache_dep_temp(key, dep_temp, sizeof(dep_temp));
+		size_t len = strlen(cmd) + strlen(dep_temp) + 32;
+		char *with_deps = malloc(len);
+		snprintf(with_deps, len, "%s -MD -MF \"%s\" -MT o", cmd, dep_temp);
+		free(cmd);
+		cmd = with_deps;
+		started = cc_cache_now_ms();
+	}
 
 	if (compiler.build.print_linking)
 	{
@@ -1498,6 +1521,11 @@ const char *cc_compiler(const char *cc, const char *file, const char *out_name, 
 	{
 		fprintf(stderr, "Failed to compile c sources using command '%s'.\n", cmd);
 		out_name = NULL;
+		if (cached) remove(dep_temp);
+	}
+	else if (cached)
+	{
+		cc_cache_store(key, out_name, dep_temp, started);
 	}
 	free(cmd);
 	return out_name;

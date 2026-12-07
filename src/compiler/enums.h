@@ -195,6 +195,13 @@ typedef enum
 
 typedef enum
 {
+	BUILD_CACHE_NOT_SET = -1,
+	BUILD_CACHE_OFF = 0, // NOLINT
+	BUILD_CACHE_ON = 1
+} BuildCache;
+
+typedef enum
+{
 	UNROLL_LOOPS_NOT_SET = -1,
 	UNROLL_LOOPS_OFF = 0,
 	UNROLL_LOOPS_ON = 1

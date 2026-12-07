@@ -433,6 +433,10 @@ static void stats_print_summary(StatsReport *report)
 		                                  ? str_printf("%d, into %d parts, %d objects in total", stats->split_modules, stats->split_parts, stats->codegen_tasks)
 		                                  : str_printf("none, %d objects in total", stats->codegen_tasks));
 	}
+	if (stats->cache_hits || stats->cache_misses)
+	{
+		stats_print_info("Build cache", str_printf("%d of %d objects reused", stats->cache_hits, stats->cache_hits + stats->cache_misses));
+	}
 	stats_print_info("Arena memory", str_printf("%.1f MB, upper bound for the peak, LLVM excluded", (double)stats_arena_total(report) / MB));
 	StatsPhase *largest = NULL;
 	for (int i = 0; i < report->phase_count; i++)

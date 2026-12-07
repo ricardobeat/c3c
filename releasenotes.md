@@ -20,6 +20,7 @@
 - Added `--lsp2`: like `--lsp`, with the length of each error's span after its column.
 - Added `--static-analysis` and the `static-analysis` project option to turn static analysis off (default: yes).
 - Large LLVM modules can be split to improve compilation speed. It is enabled by default on -O0.
+- Added `--build-cache` and the `build-cache` project option: the object file of each C source (from `c-sources` in a project or a library) is kept in `<build dir>/cache/c`. A later build reuses it when the compile command and the compiler's `--version` output are the same, and none of the files the compiler read for it (the source and every header, from its `-MD` dependency file) has changed.
 - Switches now support types that implement `==` overloads.
 - Allow absolute paths for `$include`, e.g. `$include(env::PROJECT_PATH +++ "/foo.c3")`.
 - Add `--list-x86cpu-options` and `--list-x86cpu-option` to list CPU options enabled for each x86 CPU level.

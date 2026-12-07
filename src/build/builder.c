@@ -286,6 +286,7 @@ void update_build_target_with_opt_level(BuildTarget *target, OptimizationSetting
 	COPY_IF_DEFAULT(target->loop_vectorization, vectorization);
 	COPY_IF_DEFAULT(target->single_module, single_module);
 	COPY_IF_DEFAULT(target->split_modules, split_modules);
+	COPY_IF_DEFAULT(target->build_cache, BUILD_CACHE_OFF);
 }
 
 static inline void update_warning(WarningLevel *level, WarningLevel new_level)
@@ -581,6 +582,7 @@ BUILD:
 	set_if_updated(target->optsetting, options->optsetting);
 	set_if_updated(target->single_module, options->single_module);
 	set_if_updated(target->split_modules, options->split_modules);
+	set_if_updated(target->build_cache, options->build_cache);
 	set_if_updated(target->unroll_loops, options->unroll_loops);
 	set_if_updated(target->merge_functions, options->merge_functions);
 	set_if_updated(target->infinite_loop_detect, options->infinite_loop_detect);
