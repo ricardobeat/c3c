@@ -613,7 +613,7 @@ void scratch_buffer_append_decl_pos(Decl *decl)
 	{
 		if (*p == '/' || *p == '\\') stem = p + 1;
 	}
-	const char *dot = strchr(stem, '.');
+	const char *dot = strrchr(stem, '.');
 	int len = dot ? (int)(dot - stem) : (int)strlen(stem);
 	scratch_buffer_printf(".%.*s.%u.%u", len, stem, (unsigned)loc->row, (unsigned)loc->col);
 }

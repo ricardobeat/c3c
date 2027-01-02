@@ -3776,6 +3776,7 @@ NEXT:
 		}
 	}
 	if (dep_context) dep_end(dep_context, previous_user);
+	if (is_lambda) sema_finalize_lambda_name(func);
 	return true;
 }
 

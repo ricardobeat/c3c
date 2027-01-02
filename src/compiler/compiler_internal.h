@@ -588,6 +588,8 @@ typedef struct
 			bool attr_nosanitize_memory : 1;
 			bool attr_nosanitize_thread : 1;
 			bool is_lambda : 1;
+			bool lambda_is_instance : 1; // Instantiated per signature and compile time values.
+			bool lambda_is_unstable : 1; // The name depends on the analysis order.
 			bool in_macro : 1;
 			uint8_t stack_probe : 3;
 			uint8_t stack_protector : 3;
@@ -1862,6 +1864,7 @@ typedef struct ParseContext_
 	CompilationUnit *unit;
 	Lexer lexer;
 	ContractDescription contracts;
+	Decl **lambdas; // Lambdas in the current top level declaration.
 } ParseContext;
 
 typedef struct
@@ -2197,6 +2200,7 @@ typedef struct
 	uint32_t no_codegen_cost;
 	uint32_t *currently_traced_cost;
 	DepContext *dep_context;
+	HTable lambda_names;
 } GlobalContext;
 
 typedef struct

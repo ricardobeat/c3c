@@ -200,6 +200,7 @@
 - `std::gfx` windows on Wayland lost their title, app id and fullscreen state when hidden.
 - `gfx::wait` and `gfx::poll` ignored a lost Wayland connection.
 - `String.to_double` and `String.to_float` could round the last bit wrong for exact ties with many trailing zeros, and for negative subnormals.
+- Lambdas in macros could link to the wrong function across separately compiled libraries, or after a partial rebuild using `-M`, as they were numbered in instantiation order. They are now named by their position in the source, their signature and the compile time values they use.
 
 ### Stdlib changes
 - Add `process::DISCARD`.

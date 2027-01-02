@@ -530,6 +530,8 @@ void sema_analysis_run(void)
 	// Set up the func prototype hash map
 	type_func_prototype_init(0x10000);
 
+	htable_init(&compiler.context.lambda_names, 0x400);
+
 	// Do we have zero modules?
 	if (!compiler.context.module_list)
 	{
