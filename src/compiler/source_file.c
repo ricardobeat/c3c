@@ -15,6 +15,46 @@ File *source_file_by_id(FileId file)
 	return compiler.context.loaded_sources[file];
 }
 
+static const char *path_in_dir(const char *path, const char *dir)
+{
+	char full_dir[PATH_MAX + 1];
+	if (!dir || !realpath(dir, full_dir)) return NULL;
+	return file_path_relative_to(path, full_dir);
+}
+
+// Keep the file stem readable. Qualify it by its logical directory, never by the
+// file contents or by the other files that happen to be in this compilation.
+const char *source_file_symbol_path(File *file)
+{
+	if (file->symbol_path) return file->symbol_path;
+	const char *path = path_in_dir(file->full_path, compiler.context.lib_dir);
+	if (path) path = str_printf("std:%s", path);
+	FOREACH(Library *, library, compiler.build.library_list)
+	{
+		if (path) break;
+		path = path_in_dir(file->full_path, library->dir);
+		if (path) path = str_printf("lib:%s:%s", library->provides, path);
+	}
+	if (!path) path = path_in_dir(file->full_path, compiler.build.project_dir ? compiler.build.project_dir : compiler.base_dir);
+	if (!path) path = file->full_path;
+	const char *stem = strrchr(path, '/');
+	stem = stem ? stem + 1 : path;
+	size_t len = strlen(stem);
+	if (str_has_suffix(stem, ".c3")) len -= 3;
+	scratch_buffer_push();
+	scratch_buffer_clear();
+	if (stem != path) scratch_buffer_printf("p%.32s.", sha256_hex(path, stem - path));
+	for (size_t i = 0; i < len; i++)
+	{
+		unsigned char c = stem[i];
+		if (char_is_alphanum_(c) || c == '.') scratch_buffer_append_char(c);
+		else scratch_buffer_printf("$%02x", (unsigned)c);
+	}
+	file->symbol_path = scratch_buffer_copy();
+	scratch_buffer_pop();
+	return file->symbol_path;
+}
+
 File *source_file_text_load(const char *filename, char *content)
 {
 	File *file = CALLOCS(File);

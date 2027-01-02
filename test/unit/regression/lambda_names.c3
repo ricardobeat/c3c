@@ -12,7 +12,6 @@ macro IntFn expanded(String $body)
 	return f;
 }
 
-// Same position, but the source differs.
 fn void expand_source()
 {
 	IntFn a = expanded("1");
@@ -29,7 +28,6 @@ macro double @infer(#f)
 	return a(3) + b(1.5);
 }
 
-// Same source, but the inferred types differ.
 fn void inferred_types()
 {
 	test::eq(@infer(fn (x) => x * x), 11.25);
@@ -79,13 +77,11 @@ fn void unused_values()
 	test::eq(early_c(), 2);
 	test::eq(call(pick(1, "c"))(), 1001);
 	test::eq(call(pick(3, "c"))(), 1003);
-	// Differing only in an unused value, they are the same function.
 	test::eq((void*)early_a, (void*)early_b);
 }
 
 macro IntFn at($data, sz $i) => fn int() => $data[$i];
 
-// Too large to be spelled out in the name.
 fn void large_values()
 {
 	var $a = "";

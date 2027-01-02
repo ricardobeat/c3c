@@ -236,6 +236,7 @@ typedef struct
 	char *name;
 	char *dir_path;
 	const char *full_path;
+	const char *symbol_path; // Use source_file_symbol_path.
 } File;
 
 
@@ -589,7 +590,6 @@ typedef struct
 			bool attr_nosanitize_thread : 1;
 			bool is_lambda : 1;
 			bool lambda_is_instance : 1; // Instantiated per signature and compile time values.
-			bool lambda_is_unstable : 1; // The name depends on the analysis order.
 			bool in_macro : 1;
 			uint8_t stack_probe : 3;
 			uint8_t stack_protector : 3;
@@ -1687,6 +1687,12 @@ typedef struct Ast_
 
 static_assert(sizeof(void*) != 8 || sizeof(Ast) == 56, "Not expected Ast size");
 
+typedef struct
+{
+	Decl *lambda;
+	const char *expansion;
+} PendingLambda;
+
 typedef struct Module_
 {
 	Path *name;
@@ -1707,8 +1713,7 @@ typedef struct Module_
 	Module *top_module;
 	Decl **benchmarks;
 	Decl **tests;
-	Decl **lambdas_to_evaluate;
-	int lambda_count;
+	PendingLambda *lambdas_to_evaluate;
 	InliningSpan inlined_at;
 } Module;
 
@@ -1864,7 +1869,7 @@ typedef struct ParseContext_
 	CompilationUnit *unit;
 	Lexer lexer;
 	ContractDescription contracts;
-	Decl **lambdas; // Lambdas in the current top level declaration.
+	Decl **lambdas;
 } ParseContext;
 
 typedef struct
@@ -2662,6 +2667,8 @@ bool decl_is_global_ref(Decl *decl);
 void scratch_buffer_set_extern_decl_name(Decl *decl, bool clear);
 bool scratch_buffer_set_stable_extern_decl_name(Decl *decl, bool clear);
 void scratch_buffer_append_decl_pos(Decl *decl);
+void scratch_buffer_append_lambda_pos(Decl *decl);
+void scratch_buffer_append_lambda_decl_name(Decl *decl);
 
 // --- Expression functions
 
@@ -2879,6 +2886,7 @@ void dep_add_object(DepContext *context, Module *module, const char *name);
 void dep_file_write(DepContext *context, const char *linked, const char **objects, int object_count);
 
 File *source_file_by_id(FileId file);
+const char *source_file_symbol_path(File *file);
 File *source_file_load(const char *filename, bool *already_loaded, const char **error);
 File *source_file_generate(const char *filename);
 File *source_file_text_load(const char *filename, char *content);

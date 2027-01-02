@@ -7,7 +7,6 @@ import lib;
 struct Foo { int a; long b; }
 int global;
 
-// The names must not depend on the order of the instantiations.
 fn void test() @export("test")
 {
 	lib::add($n: 2, $unused: "x")(1);
@@ -66,8 +65,8 @@ macro generated($body)
 
 define i32 @"lib.Foo.get$lambda1$fn0$int"() #0 {
 define i32 @"lib.int.get$lambda1$fn0$int"() #0 {
-define i32 @"lib.$expand.lambda_stable_names.c3.47.1.11$lambda$13_fn$20int$28$29$20$3d$3e$202$fn0$int"() #0 {
-define i32 @"lib.$expand.lambda_stable_names.c3.47.1.11$lambda$13_fn$20int$28$29$20$3d$3e$201$fn0$int"() #0 {
+lambda_stable_names.c3.46.10.1.11$lambda$13_fn$20int$28$29$20$3d$3e$202$fn0$int"() #0 {
+lambda_stable_names.c3.46.10.1.11$lambda$13_fn$20int$28$29$20$3d$3e$201$fn0$int"() #0 {
 define i32 @"lib.outer$lambda1$fn0$int$$f$fn0$int_lib.size$lambda1$fn0$int$$Type$t$int"() #0 {
 define internal i32 @"lib.size$lambda1$fn0$int$$Type$t$int"() #0 {
 define i32 @"lib.deref$lambda1$fn0$int$$p$p$int_test.global"() #0 {

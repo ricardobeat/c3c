@@ -4,7 +4,7 @@ alias CollisionFn = fn int();
 
 macro CollisionFn collision_size($Type) => fn int() => (int)$Type::size;
 
-// Equal names must never make one lambda replace another.
+// The files declare the same local names at the same positions, but with different contents.
 fn void same_name_in_different_files() @test
 {
 	test::eq(results_one(), (int[4]){ 1, 1, 1, 1 });

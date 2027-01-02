@@ -3724,7 +3724,7 @@ static void name_lambdas(ParseContext *c, Decl *owner)
 	}
 	scratch_buffer_append(name ? name : "$global");
 	// Other files may have a declaration with the same name.
-	if (!name || owner->visibility == VISIBLE_LOCAL) scratch_buffer_append_decl_pos(owner);
+	if (!name || owner->visibility == VISIBLE_LOCAL) scratch_buffer_append_lambda_pos(owner);
 	scratch_buffer_append("$lambda");
 	int len = scratch_buffer_len();
 	FOREACH_IDX(i, Decl *, lambda, c->lambdas)

@@ -334,8 +334,6 @@ bool module_should_weaken(Module *module)
 
 bool decl_should_weaken(Decl *decl)
 {
-	// Merging two of these could merge different functions.
-	if (decl->decl_kind == DECL_FUNC && decl->func_decl.lambda_is_unstable) return decl->is_weak_link;
 	return decl->is_weak_link || (!decl->is_extern && (decl->is_templated || module_should_weaken(decl->unit->module)));
 }
 

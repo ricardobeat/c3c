@@ -1,4 +1,3 @@
-// The other files declare the same local names at the same positions, but with different contents.
 module lambda_collision;
 
 const int VALUE @local = 3;

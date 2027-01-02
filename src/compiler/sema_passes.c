@@ -1077,13 +1077,14 @@ void sema_analysis_pass_lambda(Module *module)
 
 	while (vec_size(module->lambdas_to_evaluate))
 	{
-		Decl *lambda = VECLAST(module->lambdas_to_evaluate);
+		PendingLambda pending = module->lambdas_to_evaluate[vec_size(module->lambdas_to_evaluate) - 1];
+		Decl *lambda = pending.lambda;
 		CompilationUnit *unit = lambda->unit;
 		SemaContext context;
 		sema_context_init(&context, unit);
 		vec_pop(module->lambdas_to_evaluate);
 		// It is an alias if it turned out to equal another lambda.
-		if (analyse_func_body(&context, lambda) && lambda->decl_kind == DECL_FUNC)
+		if (analyse_func_body(&context, lambda) && sema_finalize_lambda_name(&context, pending) && lambda->decl_kind == DECL_FUNC)
 		{
 			vec_add(unit->lambdas, lambda);
 		}

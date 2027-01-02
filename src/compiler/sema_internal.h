@@ -103,7 +103,7 @@ void sema_analysis_pass_functions(Module *module);
 void sema_analysis_pass_interface_and_weak_sym(Module *module);
 
 void sema_analysis_pass_lambda(Module *module);
-void sema_finalize_lambda_name(Decl *lambda);
+bool sema_finalize_lambda_name(SemaContext *context, PendingLambda pending);
 void sema_analyze_stage(Module *module, AnalysisStage stage);
 void sema_trace_liveness(void);
 void sema_static_analysis(void);

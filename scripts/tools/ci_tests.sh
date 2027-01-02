@@ -272,8 +272,8 @@ run_lambda_mix_tests() {
     cd "$ROOT_DIR/resources/testfragments/lambda_mix"
     local LIBS=()
     if [[ "$OS_MODE" == "linux" ]]; then LIBS=(-ldl -lm -lpthread); fi
-    MY_WORK_DIR="$WORK_DIR/lambda_mix/xy" run_c3c compile-only --single-module=no main.c3 one.c3 two.c3
-    MY_WORK_DIR="$WORK_DIR/lambda_mix/yx" run_c3c compile-only --single-module=no main.c3 two.c3 one.c3
+    MY_WORK_DIR="$WORK_DIR/lambda_mix/xy" run_c3c compile-only --single-module=no main.c3 a/same.c3 b/same.c3
+    MY_WORK_DIR="$WORK_DIR/lambda_mix/yx" run_c3c compile-only --single-module=no main.c3 b/same.c3 a/same.c3
     cd "$MY_WORK_DIR"
     for caller in xy yx; do
         for rest in xy yx; do

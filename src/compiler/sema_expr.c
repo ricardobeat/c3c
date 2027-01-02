@@ -11849,7 +11849,6 @@ INLINE bool lambda_parameter_match(Decl **ct_lambda_params, Decl *candidate)
 
 static bool lambda_append_const(Expr *expr);
 
-// Values which take more space than this are replaced by a hash.
 #define LAMBDA_MAX_SPELLED_LEN 200
 
 // Replace what has been added since `start` if it is too long for a symbol.
@@ -11889,7 +11888,7 @@ static const void **lambda_identity;
 static void lambda_append_decl_name(Decl *decl)
 {
 	vec_add(lambda_identity, decl);
-	scratch_buffer_set_stable_extern_decl_name(decl, false);
+	scratch_buffer_append_lambda_decl_name(decl);
 }
 
 // Like type_mangle_introspect_name_to_buffer, which doesn't keep function types with
@@ -12020,7 +12019,7 @@ static bool lambda_append_const(Expr *expr)
 			vec_add(lambda_identity, member);
 			scratch_buffer_append("m$");
 			if (member->unit) scratch_buffer_append_module(member->unit->module, false);
-			scratch_buffer_append_decl_pos(member);
+			scratch_buffer_append_lambda_pos(member);
 			if (member->is_templated) scratch_buffer_append(declptr(member->instance_id)->instance_decl.cname_suffix);
 			scratch_buffer_printf("_%llu$", (unsigned long long)value->member.offset);
 			if (!member->type) return false;
@@ -12148,56 +12147,86 @@ static bool sema_set_lambda_extname(Decl *lambda, bool only_read)
 	return is_unique;
 }
 
-typedef struct LambdaName_
+typedef struct
 {
 	Decl *lambda;
 	const void **identity;
-	struct LambdaName_ *next;
+	unsigned expansions;
 } LambdaName;
 
-static bool lambda_identity_match(const void **a, const void **b)
+// A pointer to a macro-local static identifies storage created by an expansion.
+// Repeated expansions of one call in a compile-time loop have distinct storage.
+// Number only those repetitions, independently of other callers and source files.
+static const char *lambda_expansion_name(Decl *lambda, SemaContext *caller)
 {
-	int32_t len = vec_size(a);
-	return len == vec_size(b) && !memcmp(a, b, (size_t)len * sizeof(void *));
+	scratch_buffer_clear();
+	scratch_buffer_append("$$at$");
+	scratch_buffer_append(lambda->name);
+	scratch_buffer_append_char('$');
+	int start = scratch_buffer_len();
+	if (caller->call_env.current_function)
+	{
+		scratch_buffer_append_lambda_decl_name(caller->call_env.current_function);
+	}
+	for (InliningSpan *span = caller->inlined_at; span; span = span->prev)
+	{
+		if (!span->loc) continue;
+		SourceLoc *loc = sourcelocptr(span->loc);
+		scratch_buffer_printf(".%s.%u.%u", source_file_symbol_path(source_file_by_id(loc->file_id)),
+		                      (unsigned)loc->row, (unsigned)loc->col);
+	}
+	if (scratch_buffer_len() == start) scratch_buffer_append_lambda_pos(lambda);
+	lambda_shorten(start);
+	const char *site = scratch_buffer_interned();
+	HTable *names = &compiler.context.lambda_names;
+	LambdaName *entry = htable_get(names, (void *)site);
+	if (!entry)
+	{
+		entry = CALLOCS(LambdaName);
+		htable_set(names, (void *)site, entry);
+	}
+	// Count at the call site. Deferred bodies may be analysed in reverse order.
+	scratch_buffer_clear();
+	scratch_buffer_printf("$$at$%.32s$%u", sha256_hex(site, strlen(site)), ++entry->expansions);
+	return scratch_buffer_interned();
 }
 
-// Called after analysing the body, as it isn't known which compile time values are used before that.
-void sema_finalize_lambda_name(Decl *lambda)
+// The body tells us which compile-time parameters contributed to the specialization.
+bool sema_finalize_lambda_name(SemaContext *context, PendingLambda pending)
 {
-	if (lambda->has_extname) return;
+	Decl *lambda = pending.lambda;
+	if (lambda->has_extname) return true;
 	HTable *names = &compiler.context.lambda_names;
-	bool is_unique = sema_set_lambda_extname(lambda, true);
-	const char *name = lambda->extname;
-	LambdaName *first = htable_get(names, (void *)name);
-	for (LambdaName *other = is_unique ? first : NULL; other; other = other->next)
+	if (!sema_set_lambda_extname(lambda, true))
 	{
-		if (!lambda_identity_match(other->identity, lambda_identity)) continue;
-		// The same function, but the cache couldn't tell before the body was analysed.
-		DepContext *dep_context = compiler.context.dep_context;
-		if (dep_context)
-		{
-			DependenceNode *previous_user = dep_begin(dep_context, dep_add_decl(dep_context, lambda));
-			dep_use_generated(dep_context, other->lambda);
-			dep_end(dep_context, previous_user);
-		}
-		Decl *original = other->lambda;
-		lambda->decl_kind = DECL_ALIAS;
-		lambda->define_decl = (DefineDecl) { .alias = original };
-		return;
+		ASSERT(pending.expansion);
+		lambda->extname = str_printf("%s%s", lambda->extname, pending.expansion);
+		return true;
 	}
-	LambdaName *entry = CALLOCS(LambdaName);
-	*entry = (LambdaName) { .lambda = lambda, .identity = lambda_identity, .next = first };
-	htable_set(names, (void *)name, entry);
-	if (is_unique && !first) return;
-	// Different functions may share a name, as it can't tell files with the same name apart.
-	lambda->func_decl.lambda_is_unstable = true;
-	do
+	LambdaName *other = htable_get(names, (void *)lambda->extname);
+	if (!other)
 	{
-		scratch_buffer_clear();
-		scratch_buffer_printf("%s$$%d", name, ++lambda->unit->module->lambda_count);
-		lambda->extname = scratch_buffer_interned();
-	} while (htable_get(names, (void *)lambda->extname));
-	htable_set(names, (void *)lambda->extname, entry);
+		LambdaName *entry = CALLOCS(LambdaName);
+		entry->lambda = lambda;
+		entry->identity = lambda_identity;
+		htable_set(names, (void *)lambda->extname, entry);
+		return true;
+	}
+	int32_t len = vec_size(lambda_identity);
+	if (len != vec_size(other->identity) || memcmp(other->identity, lambda_identity, (size_t)len * sizeof(void *)))
+	{
+		RETURN_SEMA_ERROR(lambda, "Distinct lambda specializations have the same external name '%s'.", lambda->extname);
+	}
+	DepContext *dep_context = compiler.context.dep_context;
+	if (dep_context)
+	{
+		DependenceNode *previous_user = dep_begin(dep_context, dep_add_decl(dep_context, lambda));
+		dep_use_generated(dep_context, other->lambda);
+		dep_end(dep_context, previous_user);
+	}
+	lambda->decl_kind = DECL_ALIAS;
+	lambda->define_decl = (DefineDecl) { .alias = other->lambda };
+	return true;
 }
 
 static inline Decl *sema_find_cached_lambda(SemaContext *context, Type *func_type, Decl *original, Decl **ct_lambda_parameters)
@@ -12446,7 +12475,7 @@ static inline bool sema_expr_analyse_lambda(SemaContext *context, Type *target_t
 		SourceLoc *loc = sourcelocptr(expr->loc);
 		scratch_buffer_append_module(source_module, false);
 		scratch_buffer_append(".$expand");
-		scratch_buffer_append_decl_pos(decl);
+		scratch_buffer_append_lambda_pos(decl);
 		scratch_buffer_append("$lambda$");
 		lambda_append_text(source_file_by_id(loc->file_id)->contents + loc->offset, loc->length);
 	}
@@ -12476,7 +12505,13 @@ static inline bool sema_expr_analyse_lambda(SemaContext *context, Type *target_t
 		decl->instance_id = declid(context->generic_instance);
 	}
 	// Temporary, until the body has been analysed.
-	if (!decl->has_extname) sema_set_lambda_extname(decl, false);
+	PendingLambda pending = { .lambda = decl };
+	if (!decl->has_extname && !sema_set_lambda_extname(decl, false))
+	{
+		pending.expansion = lambda_expansion_name(decl, context);
+		// Another lambda can capture this function before its body is analysed.
+		decl->extname = str_printf("%s%s", decl->extname, pending.expansion);
+	}
 	if (context_is_macro(context) || !context->call_env.current_function)
 	{
 		decl->func_decl.in_macro = true;
@@ -12493,7 +12528,7 @@ static inline bool sema_expr_analyse_lambda(SemaContext *context, Type *target_t
 		{
 			decl_read(d);
 		}
-		vec_add(unit->module->lambdas_to_evaluate, decl);
+		vec_add(unit->module->lambdas_to_evaluate, pending);
 	}
 	else
 	{
@@ -12507,6 +12542,7 @@ static inline bool sema_expr_analyse_lambda(SemaContext *context, Type *target_t
 			if (multiple) vec_add(original->func_decl.generated_lambda, decl);
 			return decl_poison(decl);
 		}
+		if (!sema_finalize_lambda_name(context, pending)) return false;
 		if (decl->decl_kind == DECL_FUNC) vec_add(unit->lambdas, decl);
 	}
 

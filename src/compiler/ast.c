@@ -618,21 +618,35 @@ void scratch_buffer_append_decl_pos(Decl *decl)
 	scratch_buffer_printf(".%.*s.%u.%u", len, stem, (unsigned)loc->row, (unsigned)loc->col);
 }
 
-static bool append_extern_decl_name(Decl *decl, bool clear, bool stable);
+// Appends ".<source path>.<row>.<col>".
+void scratch_buffer_append_lambda_pos(Decl *decl)
+{
+	if (!decl->loc) return;
+	SourceLoc *loc = sourcelocptr(decl->loc);
+	const char *path = source_file_symbol_path(source_file_by_id(loc->file_id));
+	scratch_buffer_printf(".%s.%u.%u", path, (unsigned)loc->row, (unsigned)loc->col);
+}
+
+static bool append_extern_decl_name(Decl *decl, bool clear, void (*append_pos)(Decl *));
 
 void scratch_buffer_set_extern_decl_name(Decl *decl, bool clear)
 {
-	append_extern_decl_name(decl, clear, false);
+	append_extern_decl_name(decl, clear, NULL);
 }
 
 bool scratch_buffer_set_stable_extern_decl_name(Decl *decl, bool clear)
 {
-	return append_extern_decl_name(decl, clear, true);
+	return append_extern_decl_name(decl, clear, scratch_buffer_append_decl_pos);
 }
 
-// stable: suffix locals with their source position, not their declid.
+void scratch_buffer_append_lambda_decl_name(Decl *decl)
+{
+	append_extern_decl_name(decl, false, scratch_buffer_append_lambda_pos);
+}
+
+// An optional callback replaces the process-local declid with a source position.
 // Returns true if it did; macro copies share that suffix.
-static bool append_extern_decl_name(Decl *decl, bool clear, bool stable)
+static bool append_extern_decl_name(Decl *decl, bool clear, void (*append_pos)(Decl *))
 {
 	if (clear) scratch_buffer_clear();
 	if (decl->extname)
@@ -650,7 +664,7 @@ static bool append_extern_decl_name(Decl *decl, bool clear, bool stable)
 		Type *parent = decl_find_method_target(decl)->type->canonical;
 		if (type_is_user_defined(parent))
 		{
-			bool pos = append_extern_decl_name(parent->decl, false, stable);
+			bool pos = append_extern_decl_name(parent->decl, false, append_pos);
 			scratch_buffer_append(decl->is_export ? "__" : ".");
 			scratch_buffer_append(decl->name);
 			return pos;
@@ -697,9 +711,9 @@ static bool append_extern_decl_name(Decl *decl, bool clear, bool stable)
 	}
 	if (decl->visibility != VISIBLE_LOCAL) return false;
 	ASSERT_SPAN(decl, module);
-	if (stable)
+	if (append_pos)
 	{
-		scratch_buffer_append_decl_pos(decl);
+		append_pos(decl);
 		return true;
 	}
 	scratch_buffer_printf(".%u", (unsigned)declid(decl));
